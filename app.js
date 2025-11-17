@@ -1,4 +1,4 @@
-// Simple Blackjack Game with Database and User Management
+// Multiplayer AI vs AI Blackjack Game
 
 const express = require('express');
 const bodyParser = require('body-parser');
@@ -50,9 +50,10 @@ class Deck {
 }
 
 class Player {
-  constructor(name) {
+  constructor(name, isAI = false) {
     this.name = name;
     this.hand = [];
+    this.isAI = isAI;
   }
 
   addCard(card) {
@@ -78,50 +79,61 @@ class Player {
     }
     return value;
   }
+
+  shouldHit() {
+    // Simple AI strategy: hit if hand value is less than 17
+    return this.getHandValue() < 17;
+  }
 }
 
 class BlackjackGame {
   constructor() {
     this.deck = new Deck();
-    this.player = new Player('Player');
-    this.dealer = new Player('Dealer');
+    this.players = [
+      new Player('AI Player 1', true),
+      new Player('AI Player 2', true)
+    ];
     this.startGame();
   }
 
   async startGame() {
     await db.createTables();
-    this.player.addCard(this.deck.deal());
-    this.player.addCard(this.deck.deal());
-    this.dealer.addCard(this.deck.deal());
-    this.dealer.addCard(this.deck.deal());
-    this.showHands();
+    this.players.forEach(player => {
+      player.addCard(this.deck.deal());
+      player.addCard(this.deck.deal());
+    });
+    this.playGame();
+  }
+
+  playGame() {
+    this.players.forEach(player => {
+      console.log(`${player.name}'s initial hand:`, player.hand);
+      while (player.isAI && player.shouldHit()) {
+        player.addCard(this.deck.deal());
+        console.log(`${player.name} hits and gets:`, player.hand[player.hand.length - 1]);
+      }
+    });
     this.checkWinner();
   }
 
-  showHands() {
-    console.log(`${this.player.name}'s hand:`, this.player.hand);
-    console.log(`${this.dealer.name}'s hand:`, this.dealer.hand);
-  }
+  checkWinner() {
+    const results = this.players.map(player => ({
+      name: player.name,
+      value: player.getHandValue(),
+      bust: player.getHandValue() > 21
+    }));
 
-  async checkWinner() {
-    const playerValue = this.player.getHandValue();
-    const dealerValue = this.dealer.getHandValue();
-    console.log(`${this.player.name}'s hand value: ${playerValue}`);
-    console.log(`${this.dealer.name}'s hand value: ${dealerValue}`);
-    let result;
-    if (playerValue > 21) {
-      result = 'Dealer wins';
-    } else if (dealerValue > 21) {
-      result = 'Player wins';
-    } else if (playerValue > dealerValue) {
-      result = 'Player wins';
-    } else if (dealerValue > playerValue) {
-      result = 'Dealer wins';
+    results.forEach(result => {
+      console.log(`${result.name}'s hand value: ${result.value} ${result.bust ? '(Bust)' : ''}`);
+    });
+
+    const validResults = results.filter(result => !result.bust);
+    if (validResults.length === 0) {
+      console.log('All players busted. No winner.');
     } else {
-      result = 'Tie';
+      const winner = validResults.reduce((prev, curr) => (curr.value > prev.value ? curr : prev));
+      console.log(`${winner.name} wins with a hand value of ${winner.value}`);
     }
-    console.log(result);
-    await db.query('INSERT INTO games(user_id, result) VALUES($1, $2)', [1, result]);
   }
 }
 
