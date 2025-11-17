@@ -1,0 +1,14 @@
+{
+  "name": "blackjack-app",
+  "version": "1.0.0",
+  "description": "A simple Node.js Blackjack game",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "pg": "^8.10.0"
+  }
+}
